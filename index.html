@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAX LEVEL - SYSTEM</title>
+    <style>
+        /* --- ESTÉTICA SOLO LEVELING --- */
+        :root {
+            --bg-color: #050a14;
+            --system-blue: #00a8ff;
+            --system-gold: #ffd700;
+            --system-red: #ff3333;
+            --glass: rgba(0, 26, 51, 0.95);
+        }
+
+        body {
+            margin: 0; padding: 0;
+            font-family: 'Courier New', Courier, monospace;
+            background-color: var(--bg-color);
+            color: white;
+            overflow-x: hidden;
+            display: flex; flex-direction: column; height: 100vh;
+            user-select: none;
+        }
+
+        /* --- PANTALLAS --- */
+        .screen {
+            display: none; flex-direction: column;
+            width: 100%; height: 100%;
+            box-sizing: border-box;
+            animation: fadeIn 0.6s ease;
+            overflow-y: auto;
+        }
+        .screen.active { display: flex; }
+
+        /* --- SETUP Y PERMISOS --- */
+        .setup-container {
+            margin: auto; text-align: center;
+            max-width: 400px; width: 90%; padding: 20px;
+        }
+
+        .lang-btn {
+            background: transparent; border: 1px solid var(--system-blue);
+            color: #555; padding: 5px 15px; cursor: pointer;
+        }
+        .lang-btn.active { background: var(--system-blue); color: black; }
+
+        input {
+            background: #0b1624; border: 1px solid var(--system-blue);
+            color: white; padding: 12px; width: 100%;
+            margin-bottom: 10px; box-sizing: border-box;
+            text-align: center; outline: none;
+        }
+
+        .btn-main {
+            background: var(--system-blue); color: #000;
+            border: none; padding: 15px; width: 100%;
+            font-weight: bold; cursor: pointer;
+            text-transform: uppercase; margin-top: 15px;
+            box-shadow: 0 0 15px rgba(0, 168, 255, 0.4);
+            transition: 0.3s;
+        }
+        
+        .btn-main.disabled {
+            opacity: 0.3;
+            pointer-events: none;
+            filter: grayscale(100%);
+        }
+
+        /* Toggle Switches */
+        .perm-row {
+            background: rgba(255,255,255,0.05); padding: 15px;
+            margin-bottom: 10px; display: flex;
+            justify-content: space-between; align-items: center;
+            text-align: left; border: 1px solid #333;
+        }
+        .toggle {
+            width: 40px; height: 20px; background: #333;
+            border-radius: 10px; position: relative; transition:0.3s;
+        }
+        .toggle.active { background: var(--system-blue); }
+        .toggle::after {
+            content:''; position: absolute; top:2px; left:2px;
+            width:16px; height:16px; background:white; border-radius:50%; transition:0.3s;
+        }
+        .toggle.active::after { left: 22px; }
+
+        /* --- DASHBOARD --- */
+        .dashboard-header {
+            padding: 15px; border-bottom: 2px solid var(--system-blue);
+            background: rgba(0,0,0,0.6);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .rank-badge {
+            font-size: 1.8em; font-weight: bold; color: var(--system-gold);
+            text-shadow: 0 0 15px var(--system-gold);
+        }
+
+        /* --- CHART --- */
+        .stats-area {
+            display: flex; flex-direction: column; align-items: center;
+            margin: 10px 0; position: relative;
+        }
+        canvas { 
+            background: radial-gradient(circle, rgba(0,30,60,0.6) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        /* --- CALENDARIO --- */
+        .calendar-grid {
+            display: grid; grid-template-columns: repeat(7, 1fr);
+            gap: 2px; text-align: center; font-size: 0.8em;
+            margin: 10px 20px; padding: 10px; border: 1px solid #333;
+        }
+        .day { padding: 5px; color: #666; }
+        .day.active { color: var(--system-blue); border: 1px solid var(--system-blue); font-weight: bold; }
+
+        /* --- LISTA DE MISIONES --- */
+        .habit-item {
+            background: rgba(0,20,40,0.8); border-left: 3px solid var(--system-blue);
+            padding: 15px; margin: 5px 20px; display: flex; justify-content: space-between;
+        }
+        .habit-item.done { border-left-color: #0f0; opacity: 0.5; text-decoration: line-through; }
+
+        /* --- PANTALLAS ESPECIALES --- */
+        #lock-screen {
+            background: black; z-index: 9999;
+            justify-content: center; align-items: center;
+        }
+        .lock-box {
+            border: 2px solid var(--system-red); padding: 30px;
+            box-shadow: 0 0 50px var(--system-red); text-align: center;
+            animation: pulseRed 0.5s infinite;
+        }
+
+        #levelup-modal {
+            background: rgba(0,0,0,0.98); z-index: 10000;
+            justify-content: center; align-items: center; text-align: center;
+        }
+        .levelup-content {
+            border: 2px solid var(--system-gold); padding: 40px; width: 80%;
+            box-shadow: 0 0 80px var(--system-gold);
+        }
+
+        @keyframes pulseRed { 0%{box-shadow:0 0 20px red} 50%{box-shadow:0 0 80px red} 100%{box-shadow:0 0 20px red} }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+    </style>
+</head>
+<body>
+
+    <div id="screen-setup" class="screen active">
+        <div class="setup-container">
+            <h2 style="color:var(--system-blue)">SYSTEM INITIALIZATION</h2>
+            
+            <div style="margin-bottom:20px;">
+                <button class="lang-btn active" onclick="setLang('es', this)">ESPAÑOL</button>
+                <button class="lang-btn" onclick="setLang('en', this)">ENGLISH</button>
+            </div>
+
+            <p id="lbl-name">NOMBRE DEL JUGADOR:</p>
+            <input type="text" id="p-name" placeholder="Jin Woo...">
+            
+            <div style="display:flex; gap:10px;">
+                <input type="number" id="p-height" placeholder="CM (Altura)">
+                <input type="number" id="p-weight" placeholder="KG (Peso)">
+            </div>
+
+            <button class="btn-main" onclick="toPerms()">SIGUIENTE >></button>
+        </div>
+    </div>
+
+    <div id="screen-perms" class="screen">
+        <div class="setup-container">
+            <h2 style="color:white; border-bottom:1px solid #333;">PERMISOS DEL SISTEMA</h2>
+            <p style="font-size:0.8em; color:#888;">El Sistema requiere control total para las penalizaciones.</p>
+
+            <div class="perm-row" onclick="toggleOverlay()">
+                <div>
+                    <div style="font-weight:bold; color:var(--system-blue)">SOBREPONERSE</div>
+                    <div style="font-size:0.7em;">Bloquear pantalla</div>
+                </div>
+                <div id="t-overlay" class="toggle"></div>
+            </div>
+
+            <button class="btn-main disabled" id="btn-start" onclick="finishSetup()">DESPERTAR</button>
+        </div>
+    </div>
+
+    <div id="screen-app" class="screen">
+        <div class="dashboard-header">
+            <div>
+                <div style="font-size:0.7em; color:var(--system-blue)">PLAYER</div>
+                <div id="disp-name" style="font-weight:bold; font-size:1.2em;">---</div>
+            </div>
+            <div style="text-align:right;">
+                <div style="font-size:0.7em; color:var(--system-blue)">RANK</div>
+                <div id="disp-rank" class="rank-badge">E</div>
+            </div>
+        </div>
+
+        <div class="stats-area">
+            <div style="display:flex; gap:15px; font-size:0.8em; color:#aaa; margin-bottom:5px;">
+                <span id="d-h">--- cm</span> | <span id="d-w">--- kg</span>
+            </div>
+            <canvas id="radarChart" width="320" height="320"></canvas>
+        </div>
+
+        <div style="margin:0 20px; font-size:0.8em; color:#888; border-bottom:1px solid #333;">CALENDARIO</div>
+        <div class="calendar-grid" id="cal-grid"></div>
+
+        <div style="padding:0 20px 20px 20px;">
+            <div style="font-size:0.8em; color:#888; margin-bottom:10px;">MISIONES DIARIAS</div>
+            <div id="habit-list"></div>
+            
+            <div style="display:flex; gap:5px; margin-top:15px;">
+                <input type="text" id="new-h" placeholder="Nueva Misión..." style="margin:0;">
+                <input type="time" id="new-t" style="margin:0; width:80px;">
+            </div>
+            <button class="btn-main" onclick="addHabit()">AÑADIR</button>
+        </div>
+    </div>
+
+    <div id="lock-screen" class="screen">
+        <div class="lock-box">
+            <h1 style="color:var(--system-red); font-size:2.5em;">PENALIZACIÓN</h1>
+            <p id="lock-msg" style="color:white; margin:20px; font-size:1.2em;">MISIÓN PENDIENTE</p>
+            <p style="color:#888; font-size:0.8em;">No puedes usar el dispositivo hasta completar la misión.</p>
+            <button class="btn-main" onclick="completeMission()" style="background:transparent; border:1px solid var(--system-blue); color:var(--system-blue);">
+                MISIÓN CUMPLIDA
+            </button>
+        </div>
+    </div>
+
+    <div id="levelup-modal" class="screen">
+        <div class="levelup-content">
+            <h2 style="color:white; margin:0;">SYSTEM NOTICE</h2>
+            <h1 style="color:var(--system-gold); font-size:2em; margin:20px 0;">¡ HAS ASCENDIDO !</h1>
+            <p style="color:#ccc;">Tus estadísticas han aumentado considerablemente.</p>
+            
+            <div style="margin:30px 0;">
+                <span style="font-size:1.5em; color:#555;">RANGO ANTERIOR</span> <span style="font-size:2em;">&rarr;</span> 
+                <span id="new-rank-msg" style="font-size:3em; color:var(--system-gold); font-weight:bold;">S</span>
+            </div>
+
+            <button class="btn-main" onclick="closeLevelUp()" style="background:var(--system-gold); color:black;">ACEPTAR PODER</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN DE AUDIO ---
+        const ALARM_FILE = 'random-alarm-319318.mp3'; 
+        let alarmAudio = new Audio(ALARM_FILE);
+        alarmAudio.loop = true; 
+
+        // --- TEXTOS ---
+        const i18n = {
+            es: { name:"NOMBRE:", h:"CM (Altura)", w:"KG (Peso)", perm:"PERMISOS", start:"DESPERTAR", pen:"PENALIZACIÓN" },
+            en: { name:"NAME:", h:"CM (Height)", w:"KG (Weight)", perm:"PERMISSIONS", start:"AWAKEN", pen:"PENALTY" }
+        };
+
+        // --- ESTADO ---
+        let app = {
+            lang: 'es', name: '', h: 0, w: 0,
+            startDate: null,
+            rank: 'E',
+            stats: { STR:10, AGI:10, VIT:10, INT:10, SEN:10, FAT:5 },
+            habits: []
+        };
+        let perms = { overlay:false }; // Solo rastreamos overlay
+        let isLocked = false;
+
+        // --- INICIO ---
+        window.onload = () => {
+            const save = localStorage.getItem('maxLevel_Real');
+            if(save) {
+                app = JSON.parse(save);
+                document.getElementById('screen-setup').classList.remove('active');
+                document.getElementById('screen-app').classList.add('active');
+                updateDashboard();
+                checkRankEvolution(); 
+            }
+            renderCalendar();
+            setInterval(checkTime, 2000);
+        };
+
+        // --- SETUP ---
+        function setLang(l, el) {
+            app.lang = l;
+            document.querySelectorAll('.lang-btn').forEach(b=>b.classList.remove('active'));
+            el.classList.add('active');
+            const t = i18n[l];
+            document.getElementById('lbl-name').innerText = t.name;
+            document.getElementById('p-height').placeholder = t.h;
+            document.getElementById('p-weight').placeholder = t.w;
+        }
+
+        function toPerms() {
+            const n = document.getElementById('p-name').value;
+            if(!n) return alert("Nombre requerido / Name required");
+            app.name = n; app.h = document.getElementById('p-height').value; app.w = document.getElementById('p-weight').value;
+            document.getElementById('screen-setup').classList.remove('active');
+            document.getElementById('screen-perms').classList.add('active');
+        }
+
+        // --- LOGICA DE PERMISOS SIMPLIFICADA ---
+        function toggleOverlay() {
+            perms.overlay = !perms.overlay;
+            document.getElementById('t-overlay').classList.toggle('active', perms.overlay);
+            checkStart();
+        }
+
+        function checkStart() {
+            // Solo necesitamos overlay para empezar
+            if(perms.overlay) {
+                const btn = document.getElementById('btn-start');
+                btn.classList.remove('disabled');
+            }
+        }
+
+        function finishSetup() {
+            if(!perms.overlay) return; 
+            
+            // Intentar pedir notificaciones silenciosamente al iniciar
+            if ("Notification" in window) {
+                Notification.requestPermission();
+            }
+
+            app.startDate = Date.now();
+            save();
+            document.getElementById('screen-perms').classList.remove('active');
+            document.getElementById('screen-app').classList.add('active');
+            updateDashboard();
+        }
+
+        // --- SISTEMA DE RANGOS REALISTA ---
+        function checkRankEvolution() {
+            if(!app.startDate) return;
+            const diff = Date.now() - app.startDate;
+            const months = diff / (1000 * 60 * 60 * 24 * 30); // Cálculo real
+
+            let r = 'E';
+            if(months >= 1) r = 'D';
+            if(months >= 3) r = 'C';
+            if(months >= 6) r = 'B';
+            if(months >= 9) r = 'A';
+            if(months >= 12) r = 'S';
+            if(months >= 14) r = 'SSS';
+            if(months >= 15) r = 'NACIONAL';
+
+            if(r !== app.rank) {
+                app.rank = r;
+                boostStats(r); 
+                save();
+                showLevelUp(r);
+            }
+        }
+
+        function boostStats(rank) {
+            let minStat = 10;
+            if(rank === 'D') minStat = 30;
+            if(rank === 'C') minStat = 45;
+            if(rank === 'B') minStat = 60;
+            if(rank === 'A') minStat = 75;
+            if(rank === 'S') minStat = 85;
+            if(rank === 'SSS') minStat = 95;
+            if(rank === 'NACIONAL') minStat = 100;
+
+            for(let key in app.stats) {
+                if(app.stats[key] < minStat) {
+                    app.stats[key] = minStat;
+                }
+            }
+        }
+
+        function showLevelUp(rank) {
+            document.getElementById('new-rank-msg').innerText = rank;
+            document.getElementById('levelup-modal').classList.add('active');
+            if(navigator.vibrate) navigator.vibrate([200,100,500]);
+        }
+        
+        function closeLevelUp() {
+            document.getElementById('levelup-modal').classList.remove('active');
+            updateDashboard();
+        }
+
+        // --- UI CORE ---
+        function updateDashboard() {
+            document.getElementById('disp-name').innerText = app.name;
+            document.getElementById('d-h').innerText = app.h + " cm";
+            document.getElementById('d-w').innerText = app.w + " kg";
+            document.getElementById('disp-rank').innerText = app.rank;
+            renderChart();
+            renderHabits();
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            const w=320, h=320, cx=160, cy=160, maxR=110;
+            ctx.clearRect(0,0,w,h);
+
+            // Fondo Hexagonal
+            const total = 6;
+            const step = (Math.PI*2)/total;
+            ctx.strokeStyle = '#003355';
+            
+            for(let level=1; level<=5; level++) {
+                ctx.beginPath();
+                for(let i=0; i<total; i++) {
+                    const r = (maxR/5)*level;
+                    const x = cx + r * Math.cos(i*step - Math.PI/2);
+                    const y = cy + r * Math.sin(i*step - Math.PI/2);
+                    i==0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+                }
+                ctx.closePath(); ctx.stroke();
+            }
+
+            // Datos
+            const keys = ['STR','AGI','VIT','INT','SEN','FAT'];
+            ctx.beginPath();
+            keys.forEach((k,i) => {
+                const val = app.stats[k];
+                const r = (val/100)*maxR;
+                const x = cx + r * Math.cos(i*step - Math.PI/2);
+                const y = cy + r * Math.sin(i*step - Math.PI/2);
+                i==0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+
+                // Etiquetas
+                const lx = cx + (maxR+25) * Math.cos(i*step - Math.PI/2);
+                const ly = cy + (maxR+25) * Math.sin(i*step - Math.PI/2);
+                ctx.fillStyle = '#fff'; ctx.font='12px Courier New'; ctx.textAlign='center';
+                ctx.fillText(k, lx, ly+4);
+            });
+            ctx.closePath();
+            
+            // Colores por rango
+            let fillCol = 'rgba(0, 168, 255, 0.4)'; 
+            let strokeCol = '#00a8ff';
+            
+            if(app.rank === 'S' || app.rank === 'SSS') {
+                fillCol = 'rgba(255, 215, 0, 0.3)'; 
+                strokeCol = '#ffd700';
+            }
+            if(app.rank === 'NACIONAL') {
+                fillCol = 'rgba(255, 50, 50, 0.4)'; 
+                strokeCol = '#ff3333';
+                ctx.shadowBlur = 20; ctx.shadowColor = 'red'; 
+            }
+
+            ctx.fillStyle = fillCol; ctx.fill();
+            ctx.strokeStyle = strokeCol; ctx.lineWidth = 2; ctx.stroke();
+            ctx.shadowBlur = 0; 
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('cal-grid');
+            grid.innerHTML = '';
+            const d = new Date();
+            const daysInMonth = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+            
+            for(let i=1; i<=daysInMonth; i++) {
+                const div = document.createElement('div');
+                div.className = 'day'; div.innerText = i;
+                if(i === d.getDate()) div.classList.add('active');
+                grid.appendChild(div);
+            }
+        }
+
+        // --- HABITS & LOCK ---
+        function addHabit() {
+            const n = document.getElementById('new-h').value;
+            const t = document.getElementById('new-t').value;
+            if(n && t) {
+                app.habits.push({id:Date.now(), n, t, done:null});
+                save(); updateDashboard();
+            }
+        }
+        
+        function renderHabits() {
+            const l = document.getElementById('habit-list');
+            l.innerHTML = '';
+            const today = new Date().toDateString();
+            app.habits.forEach(h => {
+                const done = h.done === today;
+                const d = document.createElement('div');
+                d.className = `habit-item ${done?'done':''}`;
+                d.innerHTML = `<span>${h.n}</span><span style="color:var(--system-blue)">${h.t}</span>`;
+                l.appendChild(d);
+            });
+        }
+
+        function checkTime() {
+            if(isLocked) return;
+            const now = new Date();
+            const tStr = now.toTimeString().substring(0,5);
+            const today = now.toDateString();
+            
+            const task = app.habits.find(h => h.t === tStr && h.done !== today);
+            if(task) {
+                triggerLock(task.n);
+            }
+        }
+
+        function triggerLock(missionName) {
+            isLocked = true;
+            document.getElementById('lock-msg').innerText = "OBJETIVO: " + missionName;
+            document.getElementById('lock-screen').classList.add('active');
+            
+            if(navigator.vibrate) navigator.vibrate([1000,500,1000]);
+            
+            // Reproducir Audio MP3
+            alarmAudio.play().catch(e => console.log("Audio Error:", e));
+        }
+
+        function completeMission() {
+            isLocked = false;
+            document.getElementById('lock-screen').classList.remove('active');
+            
+            alarmAudio.pause();
+            alarmAudio.currentTime = 0;
+
+            const today = new Date().toDateString();
+            const h = app.habits.find(h => h.done !== today);
+            if(h) h.done = today;
+            save(); updateDashboard();
+        }
+
+        function save() { localStorage.setItem('maxLevel_Real', JSON.stringify(app)); }
+
+    </script>
+</body>
+</html>
