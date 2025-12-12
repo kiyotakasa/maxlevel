@@ -311,7 +311,7 @@
         }
 
         function checkStart() {
-            // Solo necesitamos overlay para empezar
+            // Solo necesitamos overlay para empezar, el resto es automático
             if(perms.overlay) {
                 const btn = document.getElementById('btn-start');
                 btn.classList.remove('disabled');
@@ -321,9 +321,14 @@
         function finishSetup() {
             if(!perms.overlay) return; 
             
-            // Intentar pedir notificaciones silenciosamente al iniciar
+            // TRUCO: Pedir notificaciones al pulsar "DESPERTAR"
+            // Así eliminamos el botón pero mantenemos la funcionalidad
             if ("Notification" in window) {
-                Notification.requestPermission();
+                Notification.requestPermission().then(r => {
+                    if(r === 'granted') {
+                        new Notification("SYSTEM CONNECTED");
+                    }
+                });
             }
 
             app.startDate = Date.now();
@@ -510,6 +515,11 @@
             
             // Reproducir Audio MP3
             alarmAudio.play().catch(e => console.log("Audio Error:", e));
+
+            // Intentar notificar nativamente (si el user dio permiso al iniciar)
+            if(Notification.permission === 'granted') {
+                new Notification("SYSTEM ALERT: " + missionName);
+            }
         }
 
         function completeMission() {
